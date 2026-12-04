@@ -52,6 +52,12 @@ android {
     }
 
     buildTypes {
+        // Install beside upstream Grupetto using the local debug signing key.
+        sideload {
+            initWith debug
+            applicationIdSuffix ".fastresistance"
+        }
+
         release {
             // R8 shrinks and optimizes the release build; Compose runs noticeably faster
             // optimized on the original Bike's MT8173. Obfuscation is off (see proguard-rules.pro).
