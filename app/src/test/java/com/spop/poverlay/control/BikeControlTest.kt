@@ -93,14 +93,53 @@ class BikeControlTest {
     }
     @Test fun resistanceUsesCorrectedSigned16BitTenthsAndEnforcesRange() {
         acquire()
-        assertEquals(1, command(4, 232, 3).result)
+        val reply = command(4, 232, 3)
+        assertEquals(1, reply.result)
+        assertArrayEquals(byteArrayOf(7, 232.toByte(), 3), reply.status)
         assertEquals(ControlMode.Resistance, control.state.value.mode)
         assertEquals(3, command(4, 233, 3).result)
         assertEquals(3, command(4, 255, 255).result)
         assertEquals(3, command(4, 1, 0).result)
-        repeat(20) { sample() }
-        assertTrue(resistance > 40)
-        assertTrue(resistance <= 52)
+        assertEquals(100, control.state.value.targetResistance)
+    }
+
+    @Test fun bluetoothResistanceRisesFasterWhilePedalingAndStopsAtTarget() {
+        acquire()
+        assertEquals(1, command(4, 194, 1).result) // 45 resistance.
+        repeat(5) { sample(cadence = 0f) }
+        assertTrue(writes.isEmpty())
+        repeat(5) { sample() }
+        assertEquals(listOf(42, 44, 45), writes)
+
+        assertEquals(1, command(4, 144, 1).result) // 40 resistance.
+        repeat(5) { sample() }
+        assertEquals(42, resistance)
+    }
+
+    @Test fun bluetoothResistanceWaitsForEchoAndRelinquishesControlOnTimeout() {
+        acquire()
+        holdEcho = true
+        assertEquals(1, command(4, 88, 2).result) // 60 resistance.
+        repeat(10) { sample() }
+        assertEquals(listOf(42), writes)
+        assertEquals(ControlMode.Manual, control.state.value.mode)
+        assertEquals(1, control.state.value.permissionLostCount)
+    }
+
+    @Test fun dirconResistanceKeepsTheStandardRate() {
+        sample()
+        assertEquals(1, command(0, client = "dircon:a").result)
+        assertEquals(1, command(4, 88, 2, client = "dircon:a").result) // 60 resistance.
+        repeat(5) { sample() }
+        assertEquals(43, resistance)
+    }
+
+    @Test fun bluetoothStartDoesNotSpeedUpALocalResistanceTarget() {
+        acquire()
+        assertTrue(control.localResistance(60))
+        assertEquals(1, command(7).result)
+        repeat(5) { sample() }
+        assertEquals(43, resistance)
     }
     @Test fun resetAndStopDisarmWithoutMotorJump() {
         acquire(); command(5, 250, 0)
@@ -360,6 +399,8 @@ class BikeControlTest {
         assertEquals(ControlMode.Resistance, control.state.value.mode)
         assertEquals(60, control.state.value.targetResistance)
         assertEquals("Bluetooth", control.state.value.externalControl)
+        sample()
+        assertEquals(42, resistance)
     }
 
     @Test fun newTuningAndLocalTargetsValidateInputs() {
