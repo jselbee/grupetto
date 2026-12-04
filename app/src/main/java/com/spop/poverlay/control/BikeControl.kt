@@ -67,7 +67,7 @@ class BikeControl(
     private var pausedMode: ControlMode? = null
     private var pausedShift = 0
     private var pausedResistance = 0
-    private var resistanceTargetFromBluetooth = false
+    private var remoteResistanceTarget = false
     private var externalPower: com.spop.poverlay.sensor.power.ExternalPowerReading? = null
     // Feed-forward: jump toward the level the power model predicts for a new ERG target,
     // then hold off integral feedback until the motor and the reported power settle.
@@ -230,7 +230,7 @@ class BikeControl(
     @Synchronized fun localResistance(level: Int): Boolean {
         if (!fresh() || level !in 0..100) return false
         setMode(ControlMode.Resistance)
-        resistanceTargetFromBluetooth = false
+        remoteResistanceTarget = false
         mutableState.value = state.value.copy(targetResistance = level, message = "Manual active", externalControl = null)
         return true
     }
@@ -421,10 +421,10 @@ class BikeControl(
             ControlMode.Resistance -> state.value.targetResistance.toFloat()
             else -> return
         }
-        // Bluetooth resistance increases use the faster rate after the cadence and echo checks.
+        // Remote resistance increases use the faster rate after the cadence and echo checks.
         // Modeled ERG jumps still travel through rampTick() at the rider's ramp speed.
         val increaseRate = if (state.value.mode == ControlMode.Resistance &&
-            resistanceTargetFromBluetooth) BLUETOOTH_RESISTANCE_RISE_RATE else RESISTANCE_RATE
+            remoteResistanceTarget) REMOTE_RESISTANCE_RISE_RATE else RESISTANCE_RATE
         val jump = state.value.mode == ControlMode.Erg && feedForwardActive()
         requestedResistance = target.coerceIn(
             requestedResistance - RESISTANCE_RATE * dt, requestedResistance + increaseRate * dt
@@ -620,7 +620,7 @@ class BikeControl(
 
     companion object {
         const val RESISTANCE_RATE = 3f
-        private const val BLUETOOTH_RESISTANCE_RISE_RATE = 10f
+        private const val REMOTE_RESISTANCE_RISE_RATE = 10f
         // Highest level a modeled jump may target; the fit covers levels 18-63.
         const val FEED_FORWARD_MAX_LEVEL = 75
         // Modeled jumps ramp at 10 levels/s by default, one level per 100 ms tick (43% -> 58% in 1.5 s).
@@ -742,7 +742,7 @@ class BikeControl(
                 val level = signed(1)
                 if (level !in 0..1000 || level % 10 != 0) Reply(3) else {
                     setMode(ControlMode.Resistance)
-                    resistanceTargetFromBluetooth = client.startsWith("ble:")
+                    remoteResistanceTarget = true
                     mutableState.value = state.value.copy(targetResistance = level / 10, message = "Manual active")
                     Reply(1, byteArrayOf(7) + bytes.copyOfRange(1, 3))
                 }

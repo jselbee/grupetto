@@ -126,12 +126,16 @@ class BikeControlTest {
         assertEquals(1, control.state.value.permissionLostCount)
     }
 
-    @Test fun dirconResistanceKeepsTheStandardRate() {
+    @Test fun dirconResistanceUsesTheFasterRiseAndKeepsTheStandardDescent() {
         sample()
         assertEquals(1, command(0, client = "dircon:a").result)
         assertEquals(1, command(4, 88, 2, client = "dircon:a").result) // 60 resistance.
         repeat(5) { sample() }
-        assertEquals(43, resistance)
+        assertEquals(50, resistance)
+
+        assertEquals(1, command(4, 144, 1, client = "dircon:a").result) // 40 resistance.
+        repeat(5) { sample() }
+        assertEquals(47, resistance)
     }
 
     @Test fun bluetoothStartDoesNotSpeedUpALocalResistanceTarget() {

@@ -44,9 +44,9 @@ one integer resistance argument, and the remote exception reply.
   the ride buttons. Dragging the spacing slider temporarily previews their
   positions even when hidden or the overlay is stopped. Preview windows cannot
   send motor commands and disappear on release, cancellation, or leaving settings.
-- All modes clamp to 0–100 Peloton resistance. Bluetooth FTMS resistance targets
-  rise at up to 10 points per second, subject to fresh telemetry and motor
-  acknowledgement. Resistance decreases, local and DirCon resistance targets,
+- All modes clamp to 0–100 Peloton resistance. Bluetooth and Direct Connect
+  FTMS resistance targets rise at up to 10 points per second, subject to fresh
+  telemetry and motor acknowledgement. Resistance decreases, local targets,
   and ordinary feedback use the three-point-per-second limit. Modeled ERG ramps
   use their own rate. Below 25 rpm, commands pause without accumulating ERG
   corrections. Pedaling again resumes a still-active target.
